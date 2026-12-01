@@ -85,9 +85,9 @@ def build(root):
     for rel, body in FILES.items():
         f = root / rel
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(body)
+        f.write_text(body, encoding="utf-8")
     (root / "package.json").write_text(json.dumps(
-        {"name": "@zai-org/zcode", "version": "fixture-0.0.0"}, indent=2))
+        {"name": "@zai-org/zcode", "version": "fixture-0.0.0"}, indent=2), encoding="utf-8")
     return root
 
 

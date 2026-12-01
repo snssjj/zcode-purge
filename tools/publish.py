@@ -61,7 +61,7 @@ def main():
     a = ap.parse_args()
 
     TOKEN = (a.token or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-             or (Path.home() / ".gh_token").read_text().strip()
+             or (Path.home() / ".gh_token").read_text(encoding="utf-8").strip()
              if (Path.home() / ".gh_token").exists() else None) or ""
     PROXY = a.proxy or os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or ""
 

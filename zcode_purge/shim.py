@@ -60,10 +60,10 @@ def install(real=None):
     if dst.exists() and not _is_ours(dst):
         (STATE / "shim-backup").mkdir(parents=True, exist_ok=True)
         shutil.copy2(dst, STATE / "shim-backup" / "zcode")
-    dst.write_text(TEMPLATE.format(mark=MARK, real=real, inject=info["path"]))
+    dst.write_text(TEMPLATE.format(mark=MARK, real=real, inject=info["path"]), encoding="utf-8")
     dst.chmod(dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     (STATE / "shim.json").write_text(json.dumps(
-        {"shim": str(dst), "real": str(real)}, ensure_ascii=False, indent=1))
+        {"shim": str(dst), "real": str(real)}, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"ok": True, "shim": str(dst), "real": str(real),
             "inject": info["path"]}
 

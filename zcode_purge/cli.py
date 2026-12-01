@@ -113,7 +113,7 @@ def cmd_selftest(a):
     print("\n== 4. 抽查补丁 #11 / #13 落地")
     for i in (11, 13):
         f = root / BY_ID[i].rels[0]
-        hit = [l for l in f.read_text().splitlines() if "zcode-purge" in l]
+        hit = [l for l in f.read_text(encoding="utf-8").splitlines() if "zcode-purge" in l]
         print("  #%d %s -> %s" % (i, BY_ID[i].name, hit[0].strip() if hit else "MISS"))
     print("\n== 5. 注入文件")
     info = inject.write("strict")

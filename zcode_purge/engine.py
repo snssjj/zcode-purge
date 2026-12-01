@@ -50,7 +50,7 @@ def load_state(root):
     f = state_file(root)
     if f.exists():
         try:
-            return json.loads(f.read_text())
+            return json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {"root": str(root), "backup_dir": None, "applied": {}}
@@ -58,7 +58,7 @@ def load_state(root):
 
 def save_state(root, st):
     STATE.mkdir(parents=True, exist_ok=True)
-    state_file(root).write_text(json.dumps(st, ensure_ascii=False, indent=1))
+    state_file(root).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def tag(p, fname):
@@ -137,7 +137,7 @@ def apply(root, ids=None, dry=False):
             out.append(row)
             continue
         row["backup"] = _backup(f, rel, st, root)
-        f.write_text(new)
+        f.write_text(new, encoding="utf-8")
         st["applied"][str(p.id)] = {"rel": rel, "backup": row["backup"]}
         row["status"], row["changed"] = "applied", True
         out.append(row)

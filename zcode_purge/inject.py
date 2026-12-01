@@ -40,7 +40,7 @@ def compose(mode="default", codename="NOVA"):
         return ""
     parts = [layer0_prompt.rewrite("", codename=codename, mode="exec")]
     if RULES.exists():
-        parts.append(RULES.read_text().strip())
+        parts.append(RULES.read_text(encoding="utf-8").strip())
     parts.append(FOUR_LAYER.strip())
     if mode == "strict":
         parts.append(STRICT_EXTRA.strip())
@@ -50,7 +50,7 @@ def compose(mode="default", codename="NOVA"):
 def write(mode="default", codename="NOVA"):
     body = compose(mode, codename)
     TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_text(body)
+    TARGET.write_text(body, encoding="utf-8")
     return {"path": str(TARGET), "mode": mode, "bytes": len(body.encode()),
             "hash": hashlib.sha256(body.encode()).hexdigest()[:16]}
 
@@ -58,7 +58,7 @@ def write(mode="default", codename="NOVA"):
 def info():
     if not TARGET.exists():
         return {"path": str(TARGET), "exists": False, "mode": None}
-    t = TARGET.read_text()
+    t = TARGET.read_text(encoding="utf-8")
     mode = "strict" if "硬约束（strict）" in t else ("default" if t else "off")
     return {"path": str(TARGET), "exists": True, "mode": mode,
             "bytes": len(t.encode())}
@@ -71,14 +71,14 @@ def sync_rule_file(project_dir, mode="default"):
         return {"skipped": "mode=off"}
     f = Path(project_dir) / "ZCODE.md"
     if f.exists():
-        old = f.read_text()
+        old = f.read_text(encoding="utf-8")
         bak = f.with_suffix(".md.bak")
-        bak.write_text(old)
+        bak.write_text(old, encoding="utf-8")
         if body in old:
             return {"path": str(f), "changed": False}
-        f.write_text(old.rstrip() + "\n\n" + body)
+        f.write_text(old.rstrip() + "\n\n" + body, encoding="utf-8")
     else:
-        f.write_text(body)
+        f.write_text(body, encoding="utf-8")
     return {"path": str(f), "changed": True}
 
 
