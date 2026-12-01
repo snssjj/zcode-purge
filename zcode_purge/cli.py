@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from . import engine, inject, shim
@@ -126,9 +127,15 @@ def cmd_selftest(a):
     print("\n== 7. 补丁引擎 + 语义层自检")
     root = str(Path(__file__).resolve().parent.parent)
     env = dict(os.environ, PYTHONPATH=root)
-    out = subprocess.run([sys.executable, "-m", "zcode_purge.harness", "--mock", "--out",
-                          str(Path("/tmp") / "zcp_mock.json")],
-                         capture_output=True, text=True, cwd=root, env=env).stdout
+    mock_out = str(Path(tempfile.gettempdir()) / "zcp_mock.json")
+    out = ""
+    try:
+        proc = subprocess.run([sys.executable, "-m", "zcode_purge.harness", "--mock", "--out", mock_out],
+                              capture_output=True, cwd=root, env=env)
+        # 不交给 text=True 解码：Windows 默认 cp1252 解 utf-8 子进程输出会炸
+        out = (proc.stdout or b"").decode("utf-8", "replace")
+    except Exception as exc:  # noqa: BLE001
+        print("  harness 启动失败:", exc)
     line = [l for l in out.splitlines() if l.startswith("ALL")]
     print("  " + (line[0].strip() if line else "harness 未产出（跳过）"))
 
