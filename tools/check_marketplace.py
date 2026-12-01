@@ -83,7 +83,29 @@ def check(root: Path) -> list[str]:
     return errors
 
 
+def _utf8_console() -> None:
+    """Windows 控制台默认 cp1252/cp936，中文 print 会 UnicodeEncodeError。"""
+    root = Path(__file__).resolve().parent.parent
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        from zcode_purge.console import ensure_utf8  # type: ignore
+
+        ensure_utf8()
+        return
+    except Exception:
+        pass
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def main() -> int:
+    _utf8_console()
     root = Path(__file__).resolve().parent.parent
     errors = check(root)
     if errors:
