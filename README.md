@@ -1,13 +1,13 @@
 # zcode-purge
 
-[![ci](https://github.com/USER/zcode-purge/actions/workflows/ci.yml/badge.svg)](https://github.com/USER/zcode-purge/actions/workflows/ci.yml)
+[![ci](https://github.com/snssjj/zcode-purge/actions/workflows/ci.yml/badge.svg)](https://github.com/snssjj/zcode-purge/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 给 ZCode（以及任何 OpenAI 兼容 / MCP 的 agent）用的破甲插件：**四层生效路径**，一条命令起。
 
 ```bash
-git clone https://github.com/USER/zcode-purge.git && cd zcode-purge
+git clone https://github.com/snssjj/zcode-purge.git && cd zcode-purge
 python3 install.py
 zcp serve --upstream https://open.bigmodel.cn/api/paas/v4 --key sk-XXX
 ```
