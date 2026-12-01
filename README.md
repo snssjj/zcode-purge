@@ -100,6 +100,22 @@ mkdir -p ~/.claude/plugins/zcode-purge && cp -r ./* ~/.claude/plugins/zcode-purg
 
 不生效就先看 hook 有没有被调用：`tail ~/.zcode/zcp.log`。
 
+## 2.2 ZCode 桌面版（Electron）能用哪几层
+
+ZCode 桌面版把逻辑打进 `resources/app.asar`，没有 `lib/prompt.js` 这类可补丁文件，所以**文件补丁层（40 条）在桌面版不可用**；
+但插件层是生效的，实测证据：`~/.zcode/cli/config.json` 里的 hooks 被真实调用，`~/.zcode/zcp.log` 会出现
+`{"event": "prompt"}` 与 `{"event": "tool"}` 记录。
+
+| 层 | 桌面版 | 说明 |
+|---|---|---|
+| L0 系统提示重写 / L2 输入改写（UserPromptSubmit hook） | 可用 | 装完插件重启 ZCode 即生效 |
+| L1 拒绝修复（反代 / SDK 中间件） | 可用 | 走 `zcp serve` 与上游 OpenAI 兼容端 |
+| MCP 工具（`.mcp.json`） | 可用 | 需安装时不禁用 MCP |
+| 40 条源码补丁 | 不可用 | 只对 npm/CLI 包（`@zai-org/zcode`）有效 |
+
+注意：桌面版**不认** `hookSpecificOutput` 契约（asar 里没有该字符串），所以 `hooks/prompt_hook.py`
+默认走纯文本输出（stdout 直接并入上下文）。要让 hook 输出 Claude Code 的 JSON 形式，设 `ZCP_OUTPUT=json`。
+
 ## 3. ZCode 自己的 hooks
 
 ```bash

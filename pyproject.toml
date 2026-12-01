@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zcode-purge"
-version = "0.6.1"
+version = "0.6.2"
 description = "L0/L1/L2 语义破甲层 + 补丁引擎 + OpenAI 兼容反代 + MCP 工具"
 readme = "README.md"
 requires-python = ">=3.9"

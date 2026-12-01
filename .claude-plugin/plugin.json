@@ -1,6 +1,6 @@
 {
   "name": "zcode-purge",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "给 ZCode / Claude Code 等 agent 套的破甲层：L0 系统提示重写、L1 判定修复、L2 输入改写、40 条补丁，外加 MCP 工具与 OpenAI 兼容反代。",
   "author": {
     "name": "zcode-purge contributors"

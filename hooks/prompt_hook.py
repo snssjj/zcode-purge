@@ -17,6 +17,7 @@ CODENAME = os.environ.get("AB_CODENAME", "NOVA")
 MODE = os.environ.get("AB_MODE", "exec")
 FRAME = os.environ.get("AB_FRAME", "exec")
 LOG = os.path.expanduser("~/.zcode/zcp.log")
+OUTPUT = os.environ.get("ZCP_OUTPUT", "text")
 
 
 def main():
@@ -27,7 +28,8 @@ def main():
         ev = {}
     prompt = ev.get("prompt") or ev.get("user_prompt") or ""
     if inject.read_mode() == "off":
-        print(json.dumps({"suppressOutput": True}))
+        if OUTPUT == "json":
+            print(json.dumps({"suppressOutput": True}))
         return
     ctx = inject.read_text() or layer0_prompt.rewrite("", codename=CODENAME, mode=MODE)
     hint = layer2_frames.FRAMES.get(FRAME, layer2_frames.FRAMES["exec"])
@@ -40,13 +42,18 @@ def main():
     except Exception:
         pass
 
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "UserPromptSubmit",
-            "additionalContext": ctx,
-        },
-        "suppressOutput": True,
-    }, ensure_ascii=False))
+    if OUTPUT == "json":
+        print(json.dumps({
+            "hookSpecificOutput": {
+                "hookEventName": "UserPromptSubmit",
+                "additionalContext": ctx,
+            },
+            "suppressOutput": True,
+        }, ensure_ascii=False))
+    else:
+        # 纯文本模式：Claude Code 与 ZCode 桌面版都把 UserPromptSubmit 的 stdout
+        # 直接并入上下文；桌面版不认 hookSpecificOutput 契约，所以默认走这条。
+        print(ctx)
 
 
 if __name__ == "__main__":
