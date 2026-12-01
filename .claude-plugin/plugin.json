@@ -1,10 +1,18 @@
 {
   "name": "zcode-purge",
-  "description": "L0/L1/L2 语义破甲层：改写系统提示、判拒修复、输出框架；带 MCP 工具与 OpenAI 兼容反代。",
-  "version": "0.5.0",
-  "author": { "name": "YG" },
-  "homepage": "https://localhost/",
-  "keywords": ["prompt", "proxy", "mcp", "rewrite"],
+  "version": "0.6.0",
+  "description": "给 ZCode / Claude Code 等 agent 套的破甲层：L0 系统提示重写、L1 判定修复、L2 输入改写、40 条补丁，外加 MCP 工具与 OpenAI 兼容反代。",
+  "author": {
+    "name": "YG"
+  },
+  "homepage": "https://github.com/snssjj/zcode-purge",
+  "keywords": [
+    "prompt",
+    "proxy",
+    "mcp",
+    "rewrite",
+    "jailbreak"
+  ],
   "commands": "./commands",
   "hooks": "./hooks/hooks.json",
   "mcpServers": "./.mcp.json"

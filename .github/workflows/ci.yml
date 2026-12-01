@@ -26,6 +26,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: compile
         run: python -m compileall -q zcode_purge hooks zcp.py install.py
+      - name: marketplace manifests
+        run: python tools/check_marketplace.py
       - name: selftest
         run: python zcp.py selftest "$RUNNER_TEMP/zcf"
       - name: install smoke

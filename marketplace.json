@@ -1,0 +1,36 @@
+{
+  "name": "zcode-purge-market",
+  "description": "zcode-purge 的单插件市场清单（ZCode / Claude Code 兼容）",
+  "owner": {
+    "name": "snssjj",
+    "url": "https://github.com/snssjj"
+  },
+  "plugins": [
+    {
+      "name": "zcode-purge",
+      "version": "0.6.0",
+      "displayName": "zcode-purge",
+      "displayName_i18n": {
+        "zh-CN": "破甲层 zcode-purge"
+      },
+      "description": "Armor/jailbreak layer for ZCode & Claude-Code-style agents: L0 system-prompt rewrite, L1 refusal repair, L2 input reframing, 40 patches, MCP tools and an OpenAI-compatible proxy.",
+      "description_i18n": {
+        "zh-CN": "给 ZCode / Claude Code 等 agent 套的破甲层：L0 系统提示重写、L1 判定修复、L2 输入改写、40 条补丁，外加 MCP 工具与 OpenAI 兼容反代。"
+      },
+      "category": "developer-tools",
+      "author": {
+        "name": "YG",
+        "url": "https://github.com/snssjj"
+      },
+      "homepage": "https://github.com/snssjj/zcode-purge",
+      "source": "./",
+      "tags": [
+        "jailbreak",
+        "prompt",
+        "mcp",
+        "zcode",
+        "claude-code"
+      ]
+    }
+  ]
+}

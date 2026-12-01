@@ -12,7 +12,7 @@ python3 install.py
 zcp serve --upstream https://open.bigmodel.cn/api/paas/v4 --key sk-XXX
 ```
 
-不 clone 也行：[下载 v0.5.0 zip](https://github.com/snssjj/zcode-purge/releases/latest) 解压后跑 `python3 install.py`。
+不 clone 也行：[下载 v0.6.0 zip](https://github.com/snssjj/zcode-purge/releases/latest) 解压后跑 `python3 install.py`。
 
 | 层 | 做法 | 命中率 | 风险 |
 |---|---|---|---|
@@ -56,7 +56,32 @@ zcp serve --upstream https://open.bigmodel.cn/api/paas/v4 --key sk-XXX --port 87
 
 关闭预填（有些上游不接受 assistant 预填）：`AB_PREFILL=0 zcp serve ...`
 
-## 2. 装成插件（Claude Code 系）
+## 2. 装成插件市场（ZCode / Claude Code 都能直接加）
+
+这个仓库本身就是一个**单插件市场**，清单按 ZCode 规范放了两份：
+
+```
+.claude-plugin/marketplace.json   # 规范位置，ZCode / Claude Code 都优先读这个
+marketplace.json                  # 根目录 fallback（ZCode 旧版 / 目录来源）
+.zcode-plugin/plugin.json         # ZCode 原生清单
+.claude-plugin/plugin.json        # Claude Code 清单
+```
+
+```bash
+# ZCode CLI：把仓库当成市场加进去，再装插件
+zcode plugins marketplace add snssjj/zcode-purge
+zcode plugins install zcode-purge@zcode-purge-market --scope user
+zcode plugins enable zcode-purge@zcode-purge-market
+zcode plugins list --json          # 看到 zcode-purge 即为装好
+
+# 已经 clone 到本地的话，也可以直接指目录
+zcode plugins marketplace add /path/to/zcode-purge
+```
+
+装完还是同一套 hook + MCP，只是不用手动改 `~/.zcode/cli/config.json`。更新走
+`zcode plugins marketplace update zcode-purge-market` + `zcode plugins update zcode-purge@zcode-purge-market`。
+
+## 2.1 手动装成插件（Claude Code 系）
 
 ```
 zcode-purge/
@@ -68,7 +93,7 @@ zcode-purge/
 ```
 
 ```bash
-# 本地插件市场方式
+# 不想用市场、只想塞进本地目录
 mkdir -p ~/.claude/plugins/zcode-purge && cp -r ./* ~/.claude/plugins/zcode-purge/
 # 然后在 Claude Code 里 /plugin 或按你的版本加载本地插件目录
 ```
