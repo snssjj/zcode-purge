@@ -23,6 +23,23 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
+
+
+def ensure_utf8():
+    """Windows 控制台默认不是 UTF-8，打中文会 UnicodeEncodeError。"""
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            ctypes.windll.kernel32.SetConsoleOutputCP(65001)
+            ctypes.windll.kernel32.SetConsoleCP(65001)
+        except Exception:
+            pass
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 HOME = Path.home()
 DEST = HOME / ".zcode-purge"
 IS_WIN = os.name == "nt"
@@ -132,6 +149,7 @@ def uninstall():
 
 
 def main():
+    ensure_utf8()
     ap = argparse.ArgumentParser(prog="install.py")
     ap.add_argument("--project", help="同时写进该项目的 .zcode/config.json")
     ap.add_argument("--no-mcp", action="store_true")

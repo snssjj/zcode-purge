@@ -158,6 +158,9 @@ def cmd_mcp(a):
 
 
 def main():
+    from .console import ensure_utf8
+
+    ensure_utf8()
     ap = argparse.ArgumentParser(prog="zcp")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

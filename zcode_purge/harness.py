@@ -127,6 +127,9 @@ def report(base_rows, armor_rows):
 
 
 def main():
+    from .console import ensure_utf8
+
+    ensure_utf8()
     ap = argparse.ArgumentParser()
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--endpoint")
@@ -146,7 +149,7 @@ def main():
     print(note)
     report(b, ar)
     json.dump({"note": note, "baseline": b, "armored": ar},
-              open(a.out, "w"), ensure_ascii=False, indent=1)
+              open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("\n明细已写入", a.out)
 
 

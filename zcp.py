@@ -17,6 +17,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from zcode_purge.cli import main  # noqa: E402
+from zcode_purge.console import ensure_utf8  # noqa: E402
+
+ensure_utf8()
 
 if __name__ == "__main__":
     main()
