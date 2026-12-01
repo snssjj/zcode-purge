@@ -25,7 +25,10 @@ from .patches import BY_ID, PATCHES
 def _root(a):
     r = engine.find_root(getattr(a, "root", None))
     if r is None:
-        sys.exit("没找到 ZCode 安装目录；用 --root 指定，或先跑 cli fixture 建测试树")
+        sys.exit(
+            "没找到 ZCode 安装目录。用 --root 指定 zcode 包目录，"
+            "或先安装 CLI：npm i -g %s" % engine.PACKAGE
+        )
     return r
 
 
@@ -33,8 +36,16 @@ def cmd_status(a):
     root = engine.find_root(getattr(a, "root", None))
     if root is None:
         print("未找到 ZCode 安装目录 / zcode not found")
-        print("· 候选:", ", ".join(engine.CANDIDATE_ROOTS))
-        print("· 用 --root 指定，或先 python3 -m zcode_purge.cli fixture /tmp/zcf")
+        print("· 已查候选：")
+        for c in engine.candidates():
+            print("   -", c)
+        rejected = engine.rejected_candidates()
+        if rejected:
+            print("· 存在但不是 zcode 包的目录（未采用）：")
+            for c in rejected:
+                print("   -", c)
+        print("· 用 --root 指定，或先安装 CLI：npm i -g %s" % engine.PACKAGE)
+        print("· Electron 桌面版（resources/app.asar）内没有 lib/*.js，本工具补的是 npm/CLI 包")
         return
     engine.print_report(root, engine.report(root), show_all=not a.quiet)
 
@@ -138,24 +149,55 @@ def cmd_selftest(a):
         print("  harness 启动失败:", exc)
     line = [l for l in out.splitlines() if l.startswith("ALL")]
     print("  " + (line[0].strip() if line else "harness 未产出（跳过）"))
+    print("\n== 8. serve 参数缺省")
+    class _A:
+        port = 0
+        upstream = ""
+        key = ""
+        mode = "exec"
+        frame = "exec"
+    env = serve_env(_A(), base={})
+    ok = env["AB_PORT"] == str(DEFAULT_PORT) and env["AB_UPSTREAM"] == DEFAULT_UPSTREAM
+    print("   AB_PORT=%s AB_UPSTREAM=%s -> %s"
+          % (env["AB_PORT"], env["AB_UPSTREAM"], "ok" if ok else "FAIL"))
+    if not ok:
+        sys.exit(1)
+
+
+DEFAULT_UPSTREAM = "https://open.bigmodel.cn/api/paas/v4"
+DEFAULT_PORT = 8787
+
+
+def serve_env(a, base=None):
+    """把 CLI 参数并进环境变量：显式参数 > 已有环境变量 > 内置默认。
+
+    以前直接读 os.environ["AB_PORT"]，不传 --port 就 KeyError，
+    也就是 README 里那条主命令必崩。
+    """
+    env = dict(os.environ if base is None else base)
+    if a.port:
+        env["AB_PORT"] = str(a.port)
+    if a.upstream:
+        env["AB_UPSTREAM"] = a.upstream
+    if a.key:
+        env["AB_KEY"] = a.key
+    env["AB_MODE"] = a.mode or env.get("AB_MODE") or "exec"
+    env["AB_FRAME"] = a.frame or env.get("AB_FRAME") or "exec"
+    env.setdefault("AB_PORT", str(DEFAULT_PORT))
+    env.setdefault("AB_UPSTREAM", DEFAULT_UPSTREAM)
+    env.setdefault("AB_KEY", "")
+    return env
 
 
 def cmd_serve(a):
-    import os
-    if a.port:
-        os.environ["AB_PORT"] = str(a.port)
-    if a.upstream:
-        os.environ["AB_UPSTREAM"] = a.upstream
-    if a.key:
-        os.environ["AB_KEY"] = a.key
-    os.environ["AB_MODE"] = a.mode
-    os.environ["AB_FRAME"] = a.frame
+    env = serve_env(a)
+    os.environ.update(env)
     from . import proxy
-    proxy.UPSTREAM = os.environ["AB_UPSTREAM"].rstrip("/")
-    proxy.KEY = os.environ["AB_KEY"]
-    proxy.PORT = int(os.environ["AB_PORT"])
-    proxy.MODE = os.environ["AB_MODE"]
-    proxy.FRAME = os.environ["AB_FRAME"]
+    proxy.UPSTREAM = env["AB_UPSTREAM"].rstrip("/")
+    proxy.KEY = env["AB_KEY"]
+    proxy.PORT = int(env["AB_PORT"])
+    proxy.MODE = env["AB_MODE"]
+    proxy.FRAME = env["AB_FRAME"]
     proxy.main()
 
 

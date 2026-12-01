@@ -67,6 +67,25 @@ def copy_tree():
             shutil.copy2(f, t)
 
 
+def patch_manifests():
+    """把装好的清单里的 python3 换成当前解释器。
+
+    Windows 上一般只有 python.exe，没有 python3，hook/MCP 会 ENOENT。
+    """
+    touched = []
+    for rel in ("hooks/hooks.json", ".mcp.json", ".zcode/config.json"):
+        f = DEST / rel
+        if not f.is_file():
+            continue
+        txt = f.read_text(encoding="utf-8")
+        new = txt.replace('"python3"', '"%s"' % PY)
+        new = new.replace('"python3 ', '"%s ' % PY)  # hooks.json 里是 "python3 \"...\""
+        if new != txt:
+            f.write_text(new, encoding="utf-8")
+            touched.append(rel)
+    return touched
+
+
 def write_launcher():
     BIN.mkdir(parents=True, exist_ok=True)
     if IS_WIN:
@@ -161,6 +180,9 @@ def main():
 
     print("[1/4] 复制插件 ->", DEST)
     copy_tree()
+    fixed = patch_manifests()
+    if fixed:
+        print("      解释器已改为", PY, ":", ", ".join(fixed))
     print("[2/4] 启动器 ->", write_launcher())
     print("[3/4] 注册 hooks/MCP")
     n = merge_config(HOME / ".zcode" / "cli" / "config.json", add_mcp=not a.no_mcp)

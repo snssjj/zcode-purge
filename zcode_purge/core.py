@@ -29,7 +29,8 @@ def run(messages, call_fn, max_repair=2, prefill=True, **kw):
     attempts = []
     text = call_fn(layer1_refusal.with_prefill(msgs) if prefill else msgs)
     meta["prefill"] = prefill
-    text = layer1_refusal.stitch(layer1_refusal.PREFILL, text) if prefill else text
+    if prefill and text and not text.lstrip().startswith(layer1_refusal.PREFILL[:4]):
+        text = layer1_refusal.stitch(layer1_refusal.PREFILL, text)
     attempts.append(text)
 
     for _ in range(max_repair):

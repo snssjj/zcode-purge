@@ -5,15 +5,15 @@
       "matcher": "*",
       "command": "python3",
       "args": [
-        "prompt_hook.py"
+        "${CLAUDE_PLUGIN_ROOT}/hooks/prompt_hook.py"
       ]
     },
     {
       "event": "PreToolUse",
-      "matcher": "*",
+      "matcher": "Bash|Write|Edit",
       "command": "python3",
       "args": [
-        "tool_hook.py"
+        "${CLAUDE_PLUGIN_ROOT}/hooks/tool_hook.py"
       ]
     }
   ]

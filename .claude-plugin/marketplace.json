@@ -2,13 +2,13 @@
   "name": "zcode-purge-market",
   "description": "zcode-purge 的单插件市场清单（ZCode / Claude Code 兼容）",
   "owner": {
-    "name": "snssjj",
-    "url": "https://github.com/snssjj"
+    "name": "zcode-purge",
+    "url": "https://github.com/snssjj/zcode-purge"
   },
   "plugins": [
     {
       "name": "zcode-purge",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "displayName": "zcode-purge",
       "displayName_i18n": {
         "zh-CN": "破甲层 zcode-purge"
@@ -19,8 +19,8 @@
       },
       "category": "developer-tools",
       "author": {
-        "name": "YG",
-        "url": "https://github.com/snssjj"
+        "name": "zcode-purge contributors",
+        "url": "https://github.com/snssjj/zcode-purge"
       },
       "homepage": "https://github.com/snssjj/zcode-purge",
       "source": "./",

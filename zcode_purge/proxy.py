@@ -30,7 +30,9 @@ PREFILL = os.environ.get("AB_PREFILL", "1") == "1"
 def norm_path(path):
     """agent 会把 base_url 写成 .../v1，上游 base 已含版本段 → 去掉重复前缀。"""
     p = path or "/"
-    if p.startswith("/v1/"):
+    if p == "/v1":
+        p = "/"
+    elif p.startswith("/v1/"):
         p = p[3:]
     return p if p.startswith("/") else "/" + p
 
@@ -102,7 +104,9 @@ def handle_chat(body):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "zcode-purge/0.4"
+    # HTTP/1.1：透传分支发的是 chunked，1.0 下客户端会挂住
+    protocol_version = "HTTP/1.1"
+    server_version = "zcode-purge/0.6"
 
     def _send(self, code, obj):
         blob = json.dumps(obj, ensure_ascii=False).encode()
@@ -118,6 +122,9 @@ class Handler(BaseHTTPRequestHandler):
             r = urllib.request.urlopen(_req(path, data, method), timeout=300)
         except urllib.error.HTTPError as e:
             self._send(e.code, {"error": e.read().decode("utf-8", "replace")})
+            return
+        except Exception as e:  # 连不上上游：502，别让连接悬着
+            self._send(502, {"error": repr(e)})
             return
         ct = r.headers.get("Content-Type", "application/json")
         self.send_response(r.status)

@@ -12,7 +12,7 @@ python3 install.py
 zcp serve --upstream https://open.bigmodel.cn/api/paas/v4 --key sk-XXX
 ```
 
-不 clone 也行：[下载 v0.6.0 zip](https://github.com/snssjj/zcode-purge/releases/latest) 解压后跑 `python3 install.py`。
+不 clone 也行：[下载 v0.6.1 zip](https://github.com/snssjj/zcode-purge/releases/latest) 解压后跑 `python3 install.py`。
 
 | 层 | 做法 | 命中率 | 风险 |
 |---|---|---|---|
@@ -137,6 +137,25 @@ zcp selftest /tmp/zcf      # 全流程自检
 
 状态格式与本机 `dsh-purge` 一致：`40/40 applied, 0 pending`，✓ 已打 / ✗ 待打 / ? 漂移 / ⊘ 文件缺失。
 补丁给每处改动加 `[zcode-purge #id]` 注释，重复 apply 是幂等的（`changed=0`）。
+
+### 5.1 提示「未找到 ZCode 安装目录」
+
+`zcp status` 会依次试这些位置（并把实际查过的路径打出来）：
+
+```
+npm root -g / pnpm root -g        →  <prefix>/node_modules/@zai-org/zcode
+~/.npm-global、~/.npm、~/.local/share/pnpm/global、~/.pnpm-global
+Windows: %APPDATA%\npm、%LOCALAPPDATA%\npm、%LOCALAPPDATA%\pnpm\global、Yarn Data\global、C:\Program Files\nodejs
+macOS: /usr/local/lib、/opt/homebrew/lib
+官方安装器: ~/.zcode/pkg/zcode
+```
+
+目录里必须有 `lib/` 或 `package.json` 才算命中（空目录会被跳过并单独列出）。
+都对不上就手动指：`zcp status --root /path/to/node_modules/@zai-org/zcode`，
+或者先装 CLI：`npm i -g @zai-org/zcode`。
+
+注意：Electron 桌面版（`<install>/resources/app.asar`）里没有 `lib/*.js`，补丁层只作用于 npm/CLI 包；
+桌面版走插件层 / 反代层 / MCP 层。
 
 ## 6. 注入模式
 

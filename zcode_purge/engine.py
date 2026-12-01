@@ -12,32 +12,98 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
 from .patches import LAYERS, PATCHES
 
 CANDIDATE_ROOTS = [
+    # POSIX 全局安装
     "/usr/lib/node_modules/@zai-org/zcode",
     "/usr/local/lib/node_modules/@zai-org/zcode",
+    "/usr/local/share/npm-global/lib/node_modules/@zai-org/zcode",
+    "/opt/homebrew/lib/node_modules/@zai-org/zcode",
+    # 用户级 npm / pnpm / yarn
     str(Path.home() / ".npm-global/lib/node_modules/@zai-org/zcode"),
+    str(Path.home() / ".npm/lib/node_modules/@zai-org/zcode"),
+    str(Path.home() / ".local/share/pnpm/global/5/node_modules/@zai-org/zcode"),
+    str(Path.home() / ".pnpm-global/5/node_modules/@zai-org/zcode"),
+    # Windows 常见位置
+    str(Path.home() / "AppData/Roaming/npm/node_modules/@zai-org/zcode"),
+    str(Path.home() / "AppData/Local/npm/node_modules/@zai-org/zcode"),
+    str(Path.home() / "AppData/Local/pnpm/global/5/node_modules/@zai-org/zcode"),
+    str(Path.home() / "AppData/Local/Yarn/Data/global/node_modules/@zai-org/zcode"),
+    "C:/Program Files/nodejs/node_modules/@zai-org/zcode",
+    # 官方安装器布局
     str(Path.home() / ".zcode/pkg/zcode"),
 ]
+
+PACKAGE = "@zai-org/zcode"
+
+
+def _pkg_roots():
+    """问包管理器要全局 node_modules，拿不到就静默跳过。"""
+    roots = []
+    for cmd in (("npm", "root", "-g"), ("pnpm", "root", "-g")):
+        exe = shutil.which(cmd[0])
+        if not exe:
+            continue
+        try:
+            out = subprocess.run(list(cmd), capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        for line in (out.stdout or "").splitlines():
+            line = line.strip()
+            if line:
+                roots.append(str(Path(line) / PACKAGE))
+    return roots
+
+
+def candidates():
+    """静态候选 + 包管理器实测路径，按顺序去重。"""
+    seen, out = set(), []
+    for p in list(CANDIDATE_ROOTS) + _pkg_roots():
+        raw = str(p)
+        key = str(Path(raw).expanduser())
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(raw)
+    return out
+
+
+def looks_like_zcode(path):
+    """目录里得有 lib/ 或 package.json 才算候选，避免误认空目录。"""
+    p = Path(path)
+    if not p.is_dir():
+        return False
+    return (p / "lib").is_dir() or (p / "package.json").is_file()
 STATE = Path(os.environ.get("ZPURGE_STATE", str(Path.home() / ".zcode/zcode-purge")))
 TAG_FMT = "[zcode-purge #{id}]"
 
 
 def find_root(explicit=None):
     if explicit:
-        return Path(explicit).expanduser()
+        p = Path(explicit).expanduser()
+        return p if p.is_dir() else None
     env = os.environ.get("ZCODE_ROOT")
     if env:
-        return Path(env).expanduser()
-    for c in CANDIDATE_ROOTS:
-        p = Path(c)
-        if p.is_dir():
-            return p
+        p = Path(env).expanduser()
+        return p if p.is_dir() else None
+    for c in candidates():
+        if looks_like_zcode(c):
+            return Path(c)
     return None
+
+
+def rejected_candidates():
+    """目录存在但不像 zcode 包，用于给用户解释为什么没选中。"""
+    out = []
+    for c in candidates():
+        if Path(c).is_dir() and not looks_like_zcode(c):
+            out.append(c)
+    return out
 
 
 def state_file(root):
@@ -61,9 +127,36 @@ def save_state(root, st):
     state_file(root).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+JSON_MARK = "__zcode_purge__"
+
+
+def is_json(path):
+    return str(path).lower().endswith(".json")
+
+
 def tag(p, fname):
-    suf = " # " if fname.endswith((".yml", ".yaml", ".json", ".sh")) else " // "
+    """补丁标记：文本文件用行内注释；JSON 不能带注释，返回空串，改由 mark_json 记账。"""
+    if is_json(fname):
+        return ""
+    suf = " # " if fname.endswith((".yml", ".yaml", ".sh")) else " // "
     return suf + TAG_FMT.format(id=p.id)
+
+
+def mark_json(text, pid):
+    """把已打的补丁 id 记进 JSON 顶层 __zcode_purge__ 数组，保证文件仍是合法 JSON。"""
+    try:
+        data = json.loads(text)
+    except Exception:
+        return text
+    if not isinstance(data, dict):
+        return text
+    ids = data.get(JSON_MARK)
+    ids = list(ids) if isinstance(ids, list) else []
+    ids = [i for i in ids if isinstance(i, int)]
+    if pid not in ids:
+        ids.append(pid)
+    data[JSON_MARK] = sorted(ids)
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
 def locate(p, root, need_pattern=False):
@@ -87,8 +180,16 @@ def classify(p, root):
         return "missing", None
     t = TAG_FMT.format(id=p.id)
     for f, rel in cands:
-        if t in f.read_text(errors="replace"):
+        txt = f.read_text(errors="replace")
+        if t in txt:
             return "applied", rel
+        if is_json(f):
+            try:
+                ids = json.loads(txt).get(JSON_MARK) or []
+            except Exception:
+                ids = []
+            if p.id in ids:
+                return "applied", rel
     for f, rel in cands:
         if p.pattern in f.read_text(errors="replace"):
             return "pending", rel
@@ -128,6 +229,8 @@ def apply(root, ids=None, dry=False):
         f, rel = locate(p, root, need_pattern=True)
         text = f.read_text(errors="replace")
         new = text.replace(p.pattern, p.replace + tag(p, f.name))
+        if is_json(f):
+            new = mark_json(new, p.id)
         if dry:
             row["status"], row["changed"] = "dry-run", new != text
             out.append(row)

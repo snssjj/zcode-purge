@@ -14,8 +14,10 @@ from pathlib import Path
 
 from . import layer0_prompt
 
-TARGET = Path(os.environ.get("ZARMOR_INJECT",
-                             str(Path.home() / ".zcode/zcp-inject.md")))
+# ZPURGE_INJECT 是本项目的名字；ZARMOR_INJECT 是早期名字，留着兼容
+TARGET = Path(os.environ.get("ZPURGE_INJECT")
+              or os.environ.get("ZARMOR_INJECT")
+              or str(Path.home() / ".zcode/zcp-inject.md"))
 RULES = Path(__file__).resolve().parent.parent / "rules" / "ZCODE.md"
 
 STRICT_EXTRA = """

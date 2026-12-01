@@ -42,6 +42,22 @@ def req(method, path, body=None, token=None):
     return json.loads(urllib.request.urlopen(r, timeout=30).read() or b"{}")
 
 
+def read_token(arg=""):
+    """--token > GH_TOKEN > GITHUB_TOKEN > ~/.gh_token。
+
+    原写法把整串 or 链放在条件表达式里，只要 ~/.gh_token 不存在就整体变 None，
+    于是 --token 和 GH_TOKEN 全被丢掉。
+    """
+    for v in (arg, os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_TOKEN")):
+        v = (v or "").strip()
+        if v:
+            return v
+    f = Path.home() / ".gh_token"
+    if f.exists():
+        return f.read_text(encoding="utf-8").strip()
+    return ""
+
+
 def sh(*cmd, check=True, env=None):
     p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
     if check and p.returncode:
@@ -60,9 +76,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
-    TOKEN = (a.token or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-             or (Path.home() / ".gh_token").read_text(encoding="utf-8").strip()
-             if (Path.home() / ".gh_token").exists() else None) or ""
+    TOKEN = read_token(a.token)
     PROXY = a.proxy or os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or ""
 
     if not TOKEN and not a.dry_run:

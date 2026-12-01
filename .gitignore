@@ -10,3 +10,4 @@ ab_report.json
 zcp_mock.json
 .DS_Store
 .zcode/state-*.json
+scratch/
