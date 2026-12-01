@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zcode-purge"
+version = "0.5.0"
+description = "L0/L1/L2 语义破甲层 + 补丁引擎 + OpenAI 兼容反代 + MCP 工具"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+zcp = "zcode_purge.cli:main"
+
+[tool.setuptools]
+packages = ["zcode_purge"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+zcode_purge = ["../rules/*.md", "../hooks/*.py", "../.zcode/*.json"]

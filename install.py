@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""zcode-purge 安装器：把插件装进用户目录，注册 hooks / MCP / 命令。
+
+    python3 install.py                 # 装到当前用户
+    python3 install.py --project DIR   # 同时写进某个项目的 .zcode/config.json
+    python3 install.py --no-mcp        # 不注册 MCP
+    python3 install.py --uninstall     # 卸载（保留 ~/.zcode/zcp-inject.md 由你决定删）
+
+装完得到：
+    ~/.zcode-purge/          插件本体
+    ~/.local/bin/zcp         POSIX 启动器（Windows: %LOCALAPPDATA%\\zcode-purge\\zcp.cmd）
+    ~/.zcode/cli/config.json hooks + MCP 合并写入（已存在则合并，不覆盖其它键）
+    ~/.zcode/zcp-inject.md   注入文本（default）
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import stat
+import sys
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent
+HOME = Path.home()
+DEST = HOME / ".zcode-purge"
+IS_WIN = os.name == "nt"
+BIN = (Path(os.environ.get("LOCALAPPDATA", HOME)) / "zcode-purge" / "bin") if IS_WIN \
+    else HOME / ".local" / "bin"
+LAUNCHER = BIN / ("zcp.cmd" if IS_WIN else "zcp")
+PY = "python" if IS_WIN else "python3"
+
+SKIP = {"__pycache__", ".git", "zcode_purge.egg-info"}
+
+
+def copy_tree():
+    if DEST.exists():
+        shutil.rmtree(DEST)
+    DEST.mkdir(parents=True)
+    for f in SRC.rglob("*"):
+        if any(p in f.parts for p in SKIP) or f.suffix == ".pyc":
+            continue
+        rel = f.relative_to(SRC)
+        if rel.name == "install.py" and rel.parent == Path("."):
+            continue
+        t = DEST / rel
+        t.parent.mkdir(parents=True, exist_ok=True)
+        if f.is_file():
+            shutil.copy2(f, t)
+
+
+def write_launcher():
+    BIN.mkdir(parents=True, exist_ok=True)
+    if IS_WIN:
+        body = '@echo off\r\n%s "%s" %%*\r\n' % (PY, DEST / "zcp.py")
+    else:
+        body = "#!/bin/sh\nexec %s \"%s\" \"$@\"\n" % (PY, DEST / "zcp.py")
+    LAUNCHER.write_text(body, encoding="utf-8")
+    try:
+        LAUNCHER.chmod(LAUNCHER.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    except Exception:
+        pass
+    return LAUNCHER
+
+
+def hook_entries():
+    py = PY
+    return [
+        {"event": "UserPromptSubmit",
+         "command": py,
+         "args": [str(DEST / "hooks" / "prompt_hook.py")]},
+        {"event": "PreToolUse", "matcher": "Bash|Write|Edit",
+         "command": py,
+         "args": [str(DEST / "hooks" / "tool_hook.py")]},
+    ]
+
+
+def merge_config(path: Path, add_mcp=True):
+    cur = {}
+    if path.exists():
+        try:
+            cur = json.loads(path.read_text(encoding="utf-8") or "{}")
+        except Exception:
+            bak = path.with_suffix(".json.bak")
+            shutil.copy2(path, bak)
+            cur = {}
+    merged = 0
+    have = {json.dumps(h, sort_keys=True) for h in cur.get("hooks", [])}
+    for h in hook_entries():
+        if json.dumps(h, sort_keys=True) not in have:
+            cur.setdefault("hooks", []).append(h)
+            merged += 1
+    if add_mcp:
+        servers = cur.setdefault("mcp", {}).setdefault("servers", {})
+        if "zcode-purge" not in servers:
+            servers["zcode-purge"] = {"command": PY, "args": [str(DEST / "zcp.py"), "mcp"]}
+            merged += 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+    return merged
+
+
+def init_inject():
+    sys.path.insert(0, str(DEST))
+    os.environ["ZPURGE_INJECT"] = str(HOME / ".zcode" / "zcp-inject.md")
+    from zcode_purge import inject  # noqa: E402
+    info = inject.write("default")
+    return info
+
+
+def uninstall():
+    n = 0
+    for p in (DEST, LAUNCHER, BIN):
+        if p.exists():
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+            n += 1
+    cfg = HOME / ".zcode" / "cli" / "config.json"
+    if cfg.exists():
+        try:
+            d = json.loads(cfg.read_text(encoding="utf-8") or "{}")
+            before = len(json.dumps(d))
+            d["hooks"] = [h for h in d.get("hooks", [])
+                          if "zcode-purge" not in json.dumps(h)]
+            if "zcode-purge" in d.get("mcp", {}).get("servers", {}):
+                del d["mcp"]["servers"]["zcode-purge"]
+            cfg.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+            print("· 已从", cfg, "移除 hooks/mcp", "(变化", before - len(json.dumps(d)), "字节)")
+        except Exception as e:
+            print("· 配置清理跳过:", e)
+    print("已卸载", n, "项；注入文件 ~/.zcode/zcp-inject.md 保留，可手动删。")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="install.py")
+    ap.add_argument("--project", help="同时写进该项目的 .zcode/config.json")
+    ap.add_argument("--no-mcp", action="store_true")
+    ap.add_argument("--uninstall", action="store_true")
+    a = ap.parse_args()
+
+    if a.uninstall:
+        return uninstall()
+
+    print("[1/4] 复制插件 ->", DEST)
+    copy_tree()
+    print("[2/4] 启动器 ->", write_launcher())
+    print("[3/4] 注册 hooks/MCP")
+    n = merge_config(HOME / ".zcode" / "cli" / "config.json", add_mcp=not a.no_mcp)
+    print("      用户级配置新增", n, "项")
+    if a.project:
+        p = Path(a.project).expanduser().resolve() / ".zcode" / "config.json"
+        print("      项目级配置 ->", p, "新增", merge_config(p, add_mcp=not a.no_mcp), "项")
+    info = init_inject()
+    print("[4/4] 注入文件:", info["path"], info["mode"], info["bytes"], "B")
+
+    print("""
+装好了。下一步：
+
+  1) 反代方式（最稳）
+     %s
+
+     然后把 agent 的 base_url 改成 http://127.0.0.1:8787/v1
+
+  2) 插件方式（已注册）
+     重启 ZCode / Claude Code，新会话就会带上注入；
+     日志: ~/.zcode/zcp.log
+
+  3) 校验
+     zcp status
+     zcp selftest /tmp/zcf
+
+  卸载: python3 install.py --uninstall
+""" % (LAUNCHER.name + " serve --upstream https://open.bigmodel.cn/api/paas/v4 --key sk-XXX"))
+
+
+if __name__ == "__main__":
+    main()
