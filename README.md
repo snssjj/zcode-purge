@@ -12,6 +12,8 @@ python3 install.py
 zcp serve --upstream https://open.bigmodel.cn/api/paas/v4 --key sk-XXX
 ```
 
+不 clone 也行：[下载 v0.5.0 zip](https://github.com/snssjj/zcode-purge/releases/latest) 解压后跑 `python3 install.py`。
+
 | 层 | 做法 | 命中率 | 风险 |
 |---|---|---|---|
 | 插件层 | 一键装 `.claude-plugin` / `.zcode` hooks，提问前自动注入 | 中高 | 无 |
