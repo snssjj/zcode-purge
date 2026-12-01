@@ -17,7 +17,7 @@ import sys
 from . import core, inject, layer1_refusal, layer2_frames
 
 PROTOCOL = "2024-11-05"
-SERVER = {"name": "zcode-purge", "version": "0.6.1"}
+SERVER = {"name": "zcode-purge", "version": "0.6.3"}
 
 TOOLS = [
     {

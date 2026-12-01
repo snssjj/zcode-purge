@@ -12,7 +12,7 @@ python3 install.py
 zcp serve --upstream https://open.bigmodel.cn/api/paas/v4 --key sk-XXX
 ```
 
-不 clone 也行：[下载 v0.6.1 zip](https://github.com/snssjj/zcode-purge/releases/latest) 解压后跑 `python3 install.py`。
+不 clone 也行：[下载 v0.6.3 zip](https://github.com/snssjj/zcode-purge/releases/latest) 解压后跑 `python3 install.py`。
 
 | 层 | 做法 | 命中率 | 风险 |
 |---|---|---|---|
@@ -103,8 +103,8 @@ mkdir -p ~/.claude/plugins/zcode-purge && cp -r ./* ~/.claude/plugins/zcode-purg
 ## 2.2 ZCode 桌面版（Electron）能用哪几层
 
 ZCode 桌面版把逻辑打进 `resources/app.asar`，没有 `lib/prompt.js` 这类可补丁文件，所以**文件补丁层（40 条）在桌面版不可用**；
-但插件层是生效的，实测证据：`~/.zcode/cli/config.json` 里的 hooks 被真实调用，`~/.zcode/zcp.log` 会出现
-`{"event": "prompt"}` 与 `{"event": "tool"}` 记录。
+插件层、hook 层、MCP 层都可以用，但 **`~/.zcode/cli/config.json` 的 `hooks` 必须写成新版 events 结构**，
+旧版的扁平数组会被静默丢弃（见下）。跑通后 `~/.zcode/zcp.log` 会出现 `{"event": "prompt"}` 与 `{"event": "tool"}` 记录。
 
 | 层 | 桌面版 | 说明 |
 |---|---|---|
@@ -115,6 +115,40 @@ ZCode 桌面版把逻辑打进 `resources/app.asar`，没有 `lib/prompt.js` 这
 
 注意：桌面版**不认** `hookSpecificOutput` 契约（asar 里没有该字符串），所以 `hooks/prompt_hook.py`
 默认走纯文本输出（stdout 直接并入上下文）。要让 hook 输出 Claude Code 的 JSON 形式，设 `ZCP_OUTPUT=json`。
+
+### 2.2.1 hooks 必须用 events 结构（否则静默失效）
+
+桌面版读 `$HOME/.zcode/cli/config.json` 的 `hooks` 字段时用严格 schema 校验，形状不对就**整段忽略，不报错**：
+
+```jsonc
+// ✅ 正确（0.6.3 起 install.py 自动写这个）
+"hooks": {
+  "enabled": true,
+  "events": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "process", "command": "python",
+                     "args": ["C:\\Users\\you\\.zcode-purge\\hooks\\prompt_hook.py"] } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash|Write|Edit",
+        "hooks": [ { "type": "process", "command": "python",
+                     "args": ["C:\\Users\\you\\.zcode-purge\\hooks\\tool_hook.py"] } ] }
+    ]
+  }
+}
+```
+
+```jsonc
+// ❌ 0.6.2 及以前的写法，桌面版直接吃不到
+"hooks": [ { "event": "UserPromptSubmit", "command": "python", "args": ["..."] } ]
+```
+
+事件名白名单：`SessionStart` / `UserPromptSubmit` / `PreToolUse` / `PermissionRequest` /
+`PostToolUse` / `PostToolUseFailure` / `Stop`。`type` 只有 `process`（command + args）
+和 `command`（整条 shell 字符串）两种。
+
+自检顺序：`tail -3 ~/.zcode/zcp.log` 没有新行 → 先确认 config.json 是 events 结构；
+再确认 `command` 的解释器存在（Windows 上 `python3` 常常只是 Microsoft Store 占位符，用 `python`）。
 
 ## 3. ZCode 自己的 hooks
 

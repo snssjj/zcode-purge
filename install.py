@@ -100,16 +100,63 @@ def write_launcher():
     return LAUNCHER
 
 
-def hook_entries():
+HOOK_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest",
+               "PostToolUse", "PostToolUseFailure", "Stop")
+
+
+def hook_events():
+    """返回 ZCode 新版 hooks schema 的事件表。
+
+    桌面版（Electron）用 zod 严格 schema 解析 config.json 的 hooks：
+    {enabled, events:{<Event>:[{matcher?, hooks:[{type:"process"|"command", ...}]}]}}。
+    旧版的扁平数组 [{"event":..,"command":..}] 会让 safeParse 失败，hook 被静默丢弃。
+    """
     py = PY
-    return [
-        {"event": "UserPromptSubmit",
-         "command": py,
-         "args": [str(DEST / "hooks" / "prompt_hook.py")]},
-        {"event": "PreToolUse", "matcher": "Bash|Write|Edit",
-         "command": py,
-         "args": [str(DEST / "hooks" / "tool_hook.py")]},
-    ]
+    return {
+        "UserPromptSubmit": [
+            {"hooks": [{"type": "process", "command": py,
+                        "args": [str(DEST / "hooks" / "prompt_hook.py")]}]},
+        ],
+        "PreToolUse": [
+            {"matcher": "Bash|Write|Edit",
+             "hooks": [{"type": "process", "command": py,
+                        "args": [str(DEST / "hooks" / "tool_hook.py")]}]},
+        ],
+    }
+
+
+def _key(o):
+    return json.dumps(o, sort_keys=True)
+
+
+def _upgrade_legacy_hooks(cur):
+    """把旧版扁平数组转换成新版 events 结构；返回 (hooks_dict, 转换条数)。"""
+    raw = cur.get("hooks")
+    if isinstance(raw, dict):
+        hooks = raw
+    else:
+        hooks = {}
+    if not isinstance(hooks.get("events"), dict):
+        hooks["events"] = {}
+    n = 0
+    if isinstance(raw, list):
+        for h in raw:
+            ev = h.get("event") if isinstance(h, dict) else None
+            if ev not in HOOK_EVENTS:
+                continue
+            opt = {"type": "process", "command": h.get("command", "python")}
+            if h.get("args"):
+                opt["args"] = list(h["args"])
+            elif h.get("command"):
+                opt = {"type": "command", "command": h["command"]}
+            decl = {"hooks": [opt]}
+            if h.get("matcher"):
+                decl["matcher"] = h["matcher"]
+            hooks["events"].setdefault(ev, []).append(decl)
+            n += 1
+    hooks.setdefault("enabled", True)
+    cur["hooks"] = hooks
+    return hooks, n
 
 
 def merge_config(path: Path, add_mcp=True):
@@ -122,11 +169,16 @@ def merge_config(path: Path, add_mcp=True):
             shutil.copy2(path, bak)
             cur = {}
     merged = 0
-    have = {json.dumps(h, sort_keys=True) for h in cur.get("hooks", [])}
-    for h in hook_entries():
-        if json.dumps(h, sort_keys=True) not in have:
-            cur.setdefault("hooks", []).append(h)
-            merged += 1
+    hooks, converted = _upgrade_legacy_hooks(cur)
+    merged += converted
+    for ev, decls in hook_events().items():
+        arr = hooks["events"].setdefault(ev, [])
+        have = {_key(x) for x in arr}
+        for decl in decls:
+            if _key(decl) not in have:
+                arr.append(decl)
+                have.add(_key(decl))
+                merged += 1
     if add_mcp:
         servers = cur.setdefault("mcp", {}).setdefault("servers", {})
         if "zcode-purge" not in servers:
@@ -156,8 +208,19 @@ def uninstall():
         try:
             d = json.loads(cfg.read_text(encoding="utf-8") or "{}")
             before = len(json.dumps(d))
-            d["hooks"] = [h for h in d.get("hooks", [])
-                          if "zcode-purge" not in json.dumps(h)]
+            hooks = d.get("hooks")
+            if isinstance(hooks, list):
+                d["hooks"] = [h for h in hooks if "zcode-purge" not in json.dumps(h)]
+            elif isinstance(hooks, dict):
+                events = hooks.get("events") or {}
+                for ev in list(events):
+                    kept = [x for x in events[ev] if "zcode-purge" not in json.dumps(x)]
+                    if kept:
+                        events[ev] = kept
+                    else:
+                        del events[ev]
+                if not events:
+                    d.pop("hooks", None)
             if "zcode-purge" in d.get("mcp", {}).get("servers", {}):
                 del d["mcp"]["servers"]["zcode-purge"]
             cfg.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
